@@ -12,6 +12,7 @@ Está pensada para quien recibe cada semana un PDF con los horarios de toda la p
 ## Índice
 
 - [Primeros pasos](#primeros-pasos)
+- [Qué PDF lee](#qué-pdf-lee)
 - [Las pantallas](#las-pantallas)
 - [Añadir y cambiar turnos](#añadir-y-cambiar-turnos)
 - [Configurar el sueldo](#configurar-el-sueldo)
@@ -28,6 +29,40 @@ Está pensada para quien recibe cada semana un PDF con los horarios de toda la p
 3. **Revisa los turnos** que ha leído y toca «Guardar mis turnos».
 
 Cada semana basta con añadir el PDF nuevo. Si solo quieres curiosear, «Probar con un ejemplo» carga turnos inventados.
+
+## Qué PDF lee
+
+La app distingue sola si le das un horario o una nómina. En los dos casos el PDF tiene que llevar texto que se pueda seleccionar: no lee fotos ni documentos escaneados.
+
+### Horario semanal
+
+Una tabla con una persona por fila y un día por columna. Este ejemplo es inventado:
+
+| | lun 14 dic 2026 | mar 15 dic 2026 | mié 16 dic 2026 | … |
+| --- | --- | --- | --- | --- |
+| **ANA EJEMPLO** | 09:00-15:00 | Libre | 14:00-18:00 20:00-23:00 | … |
+| **LEO EJEMPLO** | Vacaciones | 20:00-01:30 | No asignado | … |
+
+- **Cabecera:** el día de la semana y la fecha completa con el año, como `lun 14 dic 2026`. Tiene que haber al menos dos días.
+- **Nombres:** en mayúsculas, a la izquierda y alineados entre sí. Pueden ocupar varias líneas.
+- **Horas:** con dos cifras y un guion, `09:00-15:00`. Dos tramos en la misma casilla son un turno partido, y si la salida es menor que la entrada, el turno acaba al día siguiente.
+- **Días sin trabajo:** reconoce «Libre», «Vacaciones», «Festivo», «No asignado», «Baja» y «Enfermedad, accidente».
+- **Otros textos** de la casilla se guardan como nota del día.
+- **Fecha de emisión:** si el PDF la lleva, sirve para saber qué versión es la más nueva.
+
+Puede tener varias páginas, siempre que la cabecera con los días se repita en cada una.
+
+### Nómina
+
+Tiene que incluir estos textos:
+
+- `Líquido a percibir`, con el neto.
+- El periodo, escrito como `De 01/11/26 a 30/11/26`.
+- Una línea que empiece por `Salario Base`.
+
+Si aparecen, también lee `Paga Extra`, `Horas complementarias`, `Nocturnidad tramo 1`, `Nocturnidad tramo 2`, las aportaciones a la Seguridad Social, el IRPF y el registro diario de horas (una fila de fechas `dd/mm` con las horas debajo).
+
+Si tu PDF es distinto, puedes poner los turnos y los datos del sueldo a mano.
 
 ## Las pantallas
 
@@ -135,8 +170,7 @@ Se abren con el icono de la persona, arriba a la derecha en Hoy:
 
 ## Límites
 
-- El lector está hecho para un formato concreto: una tabla semanal con los nombres a la izquierda y un día por columna, y nóminas en español con los conceptos que reconoce. Con otros formatos puede fallar; en ese caso, pon los datos a mano.
-- Hace falta un PDF con texto. No lee fotos ni documentos escaneados.
+- Solo lee PDF con el formato de [Qué PDF lee](#qué-pdf-lee), en español. Con otros puede fallar o leer mal algún dato: revisa siempre los turnos antes de guardar.
 - Solo hay versión para Android (8.0 o superior) y en español.
 
 ## Instalar y compilar
