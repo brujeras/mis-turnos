@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Mis turnos</title>
+<meta name="claude:search" content="Prototipo de app móvil para ver turnos de trabajo. Lee el PDF semanal de horarios, saca la lista de personas, eliges quién eres y muestra tus turnos por día, semana y mes, con una pestaña de nómina estimada y su desglose. Permite meter turnos a mano, guarda el historial de cambios de horario, apunta las horas hechas y estima el sueldo del mes con un precio por hora o leyendo una nómina en PDF. Agenda o cuadrante de turnos con colores vivos según la hora.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15121c);--ink:light-dark(#1b1626,#f6f2fb);--soft:light-dark(#f3f0f6,#231e2e);--mute:light-dark(#655e72,#b3aabf);--line:light-dark(#e3dee9,#372f45);
+--m:#ffc72e;--t:#ff7a4d;--c:#4a2fa3;--l:light-dark(#cfeef5,#1f4650);--out:light-dark(#ffc72e,#0c0a11)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--out);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+#app{max-width:460px;height:100%;margin:auto;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain}
+h1,h2,p{margin:0}h1{font-weight:900;font-size:34px;line-height:1.05;letter-spacing:-.02em}h2{font-size:18px;font-weight:800}
+:where(button,input){font:inherit;color:inherit}:where(button){background:none}button{border:0;cursor:pointer;min-height:44px;padding:0}
+:focus-visible{outline:3px solid #2a8cff;outline-offset:2px}
+.pad{padding:20px}.mute{color:var(--mute)}.small{font-size:14px}
+.big{display:block;width:100%;min-height:54px;border-radius:16px;font-weight:800;background:var(--ink);color:var(--bg);padding:0 18px}
+.alt{background:var(--soft);color:var(--ink)}.stack>*+*{margin-top:12px}
+.ic{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;flex:none}.ic svg,nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* fondos por tipo de turno */
+.k-m{background:var(--m);color:#1b1626}.k-t{background:var(--t);color:#1b1626}.k-c{background:var(--c);color:#fff}.k-l{background:var(--l);color:var(--ink)}.k-n{background:repeating-linear-gradient(135deg,var(--soft) 0 6px,var(--line) 6px 9px);color:var(--ink)}
+.hero{padding:16px 20px 28px;min-height:52%;display:flex;flex-direction:column;border-radius:0 0 34px 34px}
+.hero .when{margin-top:auto;padding-top:30px;font-weight:800;font-size:20px}
+.time{font-weight:900;font-size:clamp(66px,23vw,104px);line-height:.92;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:4px 0 10px -4px}
+.sub{font-size:18px;font-weight:600}
+.row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line)}
+.day{width:50px;height:54px;border-radius:15px;display:grid;place-content:center;text-align:center;line-height:1.1;flex:none;font-size:13px}.day b{font-size:21px;font-weight:900;display:block}
+.row strong{display:block;font-weight:800}
+.wk{display:block;width:100%;text-align:left;padding:9px 0 11px;border-bottom:1px solid var(--line)}
+.wk .l{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px}.wk .l b{font-weight:800}.wk .l span{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.now .l b{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+:where(.track){background:var(--soft)}.track{height:20px;border-radius:10px;position:relative;overflow:hidden}.track i{position:absolute;top:0;bottom:0;border-radius:10px}.track.full{height:20px}
+.axis{position:relative;height:20px;font-size:13px;color:var(--mute)}.axis span{position:absolute;transform:translateX(-50%)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 3px;margin-inline:-9px}.cal em{font-style:normal;text-align:center;font-size:13px;color:var(--mute);font-weight:600}
+.cal button{min-height:66px;border-radius:13px;padding:6px 2px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;line-height:1.1}:where(.cal button){background:var(--soft)}
+.cal button small{width:100%;border-radius:11px;padding:4px 0;font-size:12.5px;line-height:1.2;letter-spacing:-.03em;font-weight:700;font-variant-numeric:tabular-nums}.cal .today{box-shadow:0 0 0 2.5px var(--ink)}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:18px}.sum div{border-radius:14px;padding:10px;font-size:13px;font-weight:600}.sum b{display:block;font-size:26px;font-weight:900;line-height:1.1}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:4px;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line);align-items:center}
+nav button{min-height:54px;border-radius:16px;font-size:13px;font-weight:600;color:var(--mute);display:grid;place-items:center;align-content:center;gap:2px}nav [aria-current]{color:var(--ink);background:var(--soft);font-weight:800}nav .add{width:58px;background:var(--ink);color:var(--bg)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto;border-radius:12px;padding:0 13px;background:var(--soft);font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input[type=time],input[type=search],input[type=text]{width:100%;height:50px;border:2px solid var(--line);border-radius:14px;background:var(--bg);padding:0 12px;font-size:17px}
+.tr{display:grid;grid-template-columns:1fr auto 1fr 44px;gap:8px;align-items:center}
+dialog{border:0;padding:22px 20px 24px;width:100%;max-width:460px;margin:auto auto 0;border-radius:28px 28px 0 0;background:var(--bg);color:var(--ink);max-height:90%}dialog::backdrop{background:#0b0812a0}
+dialog[open]{animation:up .28s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(60%)}}
+main>*{animation:in .22s ease-out}@keyframes in{from{opacity:.3;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.person{display:block;width:100%;text-align:left;min-height:54px;border-bottom:1px solid var(--line);font-weight:600;padding:8px 0}.person[aria-pressed=true]{font-weight:900}
+.old{text-decoration:line-through;color:var(--mute);font-weight:400}.note{background:var(--m);color:#1b1626;border-radius:10px;padding:5px 10px;font-size:14px;margin:4px 0 8px;display:block}
+#toast{position:absolute;left:16px;right:16px;bottom:92px;background:var(--ink);color:var(--bg);border-radius:16px;padding:6px 8px 6px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;min-height:54px}#toast[hidden]{display:none}#toast button{font-weight:900;padding:0 12px;text-decoration:underline}
+.pay{background:var(--ink);color:var(--bg);border-radius:20px;padding:16px 18px;margin:12px 0 16px;display:block;width:100%;text-align:left}.pay b{display:block;font-size:44px;font-weight:900;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:2px 0 8px}.pay u{font-weight:800}
+.step{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;text-align:center;gap:8px}.step button{min-height:60px;border-radius:18px;background:var(--soft);font-size:28px;font-weight:800}.step b{font-size:36px;font-weight:900;line-height:1.1;display:block;font-variant-numeric:tabular-nums}
+.ver{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);min-height:60px}.ver>span:first-child{flex:1}.ver strong{display:block}.ver button{font-weight:800;text-decoration:underline;padding:0 6px}.tag{flex:none;background:var(--ink);color:var(--bg);border-radius:9px;padding:4px 10px;font-size:14px;font-weight:800}
+.ask{border-radius:20px;padding:16px;margin-bottom:22px}.ask .seg{margin-top:12px}.ask .seg button{background:var(--ink);color:var(--bg);font-weight:800}.ask .seg button+button{background:var(--bg);color:var(--ink)}
+.pl{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.pl b{font-variant-numeric:tabular-nums;white-space:nowrap}.pl small{display:block;font-size:14px;color:var(--mute)}.pl.tot{border:0;font-size:22px;font-weight:900}
+.net{background:var(--ink);color:var(--bg);border-radius:24px;padding:18px 20px;margin:12px 0 22px}.net b{display:block;font-size:clamp(46px,15vw,60px);font-weight:900;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:4px 0 14px}
+.mix{display:flex;gap:3px;height:22px;margin-bottom:10px}.mix i{border-radius:7px;min-width:7px}.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;font-weight:600}.key i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:6px}
+.pl.sub2{font-weight:800;border-bottom:3px solid var(--ink)}.wkh{display:flex;justify-content:space-between;gap:10px;font-weight:800;margin-top:20px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.dd{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:9px 0;border-bottom:1px solid var(--line)}.dd small{display:block;font-size:14px;color:var(--mute)}.dd b{white-space:nowrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}.two label{font-weight:600;font-size:14px}.two input{margin-top:4px}input[type=date]{width:100%;height:50px;border:2px solid var(--line);border-radius:14px;background:var(--bg);padding:0 12px;font-size:17px}
+.lab{display:block;font-weight:800;margin-bottom:6px}
+.foot{padding:12px 20px 16px;border-top:1px solid var(--line)}
+.welcome{min-height:100%;display:flex;flex-direction:column;background:var(--m);color:#1b1626;padding:24px 20px}
+.welcome h1{font-size:50px}.welcome .big{background:#1b1626;color:#fff}.welcome .alt{background:#fff8;color:#1b1626}
+.deco{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:26px 0;min-height:230px}.deco i{height:32px;border-radius:16px;display:block}
+</style></head><body>
+<div id="app"><main id="main"></main><div id="foot"></div><div id="toast" role="status" hidden></div></div>
+<dialog id="dlg" aria-label="Detalle"></dialog>
+<input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+{
+/* ---------- lector del PDF: usa la posición de cada texto, no el orden ---------- */
+function parsePages(pages){
+  const M={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,oct:10,nov:11,dic:12},p2=n=>String(n).padStart(2,'0');
+  const people=new Map();let days=[],issued='';
+  for(const items of pages){
+    const its=items.filter(i=>i.s.trim()).map(i=>({...i,s:i.s.trim(),c:i.x+i.w/2})),heads=[];
+    for(const i of its){
+      const m=i.s.match(/(\d{1,2})\s+([a-zé]{3})[a-z]*\.?\s+(\d{4})/i);if(!m||!M[m[2].toLowerCase()])continue;
+      const d=m[3]+'-'+p2(M[m[2].toLowerCase()])+'-'+p2(m[1]);
+      if(/^(lun|mar|mi|jue|vie|s.b|dom)/i.test(i.s))heads.push({d,c:i.c,y:i.y});else if(!issued)issued=d;
+    }
+    if(heads.length<2)continue;
+    heads.sort((a,b)=>a.c-b.c);
+    const cw=(heads.at(-1).c-heads[0].c)/(heads.length-1),left=heads[0].c-cw/2,hy=heads[0].y;
+    if(!days.length)days=heads.map(h=>h.d);
+    /* los nombres comparten margen (el que más se repite en mayúsculas); los títulos de sección usan otro */
+    const col0=its.filter(i=>i.x<left-4&&i.c<left&&i.y>hy+5&&/\p{L}{2}/u.test(i.s)),xs={};for(const i of col0)if(!/[a-zñáéíóú]/.test(i.s)){const k=Math.round(i.x);xs[k]=(xs[k]||0)+1}
+    const nx=+(Object.entries(xs).sort((a,b)=>b[1]-a[1])[0]?.[0]??Math.min(...col0.map(i=>i.x)));
+    const names=col0.filter(i=>Math.abs(i.x-nx)<4&&(!/[a-zñáéíóú]/.test(i.s)||col0.some(o=>o!==i&&!/[a-zñáéíóú]/.test(o.s)&&Math.abs(o.x-i.x)<2))).sort((a,b)=>a.y-b.y),rows=[];
+    for(const n of names){const r=rows.at(-1);if(r&&n.y-r.y1<14){r.name+=' '+n.s;r.y1=n.y}else rows.push({name:n.s,y0:n.y,y1:n.y,cells:heads.map(()=>[])})}
+    for(const i of its){
+      const col=Math.floor((i.c-left)/cw);if(i.y<hy+30||i.c<left||col>=heads.length)continue;
+      let b=null,bd=17;for(const r of rows){const e=Math.abs((r.y0+r.y1)/2-i.y);if(e<bd){bd=e;b=r}}
+      if(b)b.cells[col].push(i);
+    }
+    for(const r of rows){const o={};r.cells.forEach((c,k)=>{
+      c.sort((a,b)=>Math.abs(a.y-b.y)>3?a.y-b.y:a.x-b.x);const t=c.map(i=>i.s).join(' ');
+      const shifts=[...t.matchAll(/(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/g)].map(m=>[m[1],m[2]]);
+      const rest=t.replace(/\d{2}:\d{2}\s*-\s*\d{2}:\d{2}/g,' ').replace(/[^\p{L}\p{N}:.,\- ]/gu,' ').replace(/\s+/g,' ').trim();
+      const sick=/enfermedad|accidente|\bbaja\b/i.test(rest);if(sick)shifts.length=0;
+      const type=sick?'sick':shifts.length?'work':/vacaciones/i.test(rest)?'vac':/festivo/i.test(rest)?'fest':/no asignado/i.test(rest)?'none':/libre/i.test(rest)?'off':'empty';
+      const note=rest.replace(/d[ií]as (libres )?festivos|vacaciones|no asignado|enfermedad, accidente\.?|borrador|\blibre\b/gi,'').trim();
+      o[heads[k].d]={type,shifts,...(note?{note}:{})}});people.set(r.name,o)}
+  }
+  return {days,issued,people:Object.fromEntries(people)};
+}
+/* ---------- lector de nóminas: solo se queda con importes y horas, nunca con datos personales ---------- */
+function parseSlip(pages){
+  const num=t=>Number(t.replace(/\./g,'').replace(',','.')),nums=t=>(t.match(/\d[\d.]*,\d{2}/g)||[]).map(num);
+  const lines=[];pages.forEach((its,pg)=>{const L=[];for(const i of its.filter(i=>i.s.trim()).sort((a,b)=>a.y-b.y||a.x-b.x)){let l=L.find(l=>Math.abs(l.y-i.y)<3);if(!l)L.push(l={y:i.y,its:[]});if(!l.its.some(o=>o.s===i.s&&Math.abs(o.x-i.x)<2))l.its.push(i)}
+    for(const l of L)lines.push({pg,y:l.y,its:l.its.sort((a,b)=>a.x-b.x),t:l.its.map(i=>i.s.trim()).join(' ').replace(/\s+/g,' ')})});
+  const row=re=>lines.find(l=>re.test(l.t)&&nums(l.t).length),all=lines.map(l=>l.t).join('\n');
+  const m=all.match(/De (\d{2})\/(\d{2})\/(\d{2}) a (\d{2})\/(\d{2})\/(\d{2})/),base=row(/^Salario Base/i);if(!m||!base)return null;
+  const ym='20'+m[6]+'-'+m[5],last=l=>l?nums(l.t).at(-1):0,unit=l=>{if(!l)return[0,0];const n=nums(l.t);return[n[0],n[0]?n.at(-1)/n[0]:0]};
+  const extra=lines.filter(l=>/^Paga Extra/i.test(l.t)).reduce((a,l)=>a+last(l),0),[ch,cp]=unit(row(/^Horas complementarias/i)),[h1,n1]=unit(row(/^Nocturnidad tramo 1/i)),[h2,n2]=unit(row(/^Nocturnidad tramo 2/i));
+  let ded=lines.filter(l=>/^Aporta/i.test(l.t)&&/%/.test(l.t)).reduce((a,l)=>a+num((l.t.match(/(\d+,\d+)\s*%/)||[0,'0'])[1]),0);
+  const irpf=row(/^IRPF.*Dinerarios/i);if(irpf){const n=nums(irpf.t);if(n.length>1&&n[0])ded+=n.at(-1)/n[0]*100}
+  /* registro diario: cada número cuelga de la fecha que tiene encima */
+  const days={},hd=lines.filter(l=>(l.t.match(/\b\d{2}\/\d{2}\b(?!\/)/g)||[]).length>=7);
+  hd.forEach((h,k)=>{const cols=h.its.filter(i=>/^\s*\d{2}\/\d{2}\s*$/.test(i.s)).map(i=>{const[a,b]=i.s.trim().split('/');const y=+ym.slice(0,4)-(b==='12'&&ym.slice(5)==='01'?1:0);return{d:y+'-'+b+'-'+a,c:i.x+i.w/2,n:0}});
+    const nx=hd[k+1];for(const l of lines)if(l.pg===h.pg&&l.y>h.y+3&&(!nx||nx.pg!==h.pg||l.y<nx.y-3)&&!/total/i.test(l.t))for(const i of l.its)if(/^\s*\d+,\d{2}\s*$/.test(i.s)){const c=cols.reduce((a,b)=>Math.abs(b.c-i.x-i.w/2)<Math.abs(a.c-i.x-i.w/2)?b:a);c.n+=num(i.s.trim())}
+    for(const c of cols)days[c.d]=c.n});
+  const ds=Object.keys(days).sort(),tot=Object.values(days).reduce((a,b)=>a+b,0),week=ds.length?Math.round((tot-ch)/(ds.length/7)*4)/4:0;
+  const net=last(row(/L[IÍ]QUIDO A PERCIBIR/i)),known=last(base)+extra+ch*cp+h1*n1+h2*n2;
+  const gross=Math.max(0,...lines.filter(l=>/^[\d.]+,\d{2} [\d.]+,\d{2}$/.test(l.t)).map(l=>nums(l.t)).filter(n=>Math.abs(n[0]-n[1]-net)<.02).map(n=>n[0]));
+  return{slip:true,ym,from:ds[0],to:ds.at(-1),days,net,gross,odd:gross?gross-known:0,h:[ch,h1,h2],text:all,cfg:{base:last(base),extra,week,comp:cp,n1,n2,ded:Math.round(ded*1000)/1000}};
+}
+async function readPdf(file){
+  if(!window.pdfjsLib)throw Error('No se ha podido cargar el lector. Comprueba la conexión.');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const d=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,o=[];
+  for(let n=1;n<=d.numPages;n++){const p=await d.getPage(n),v=p.getViewport({scale:1}),t=await p.getTextContent();
+    o.push(t.items.map(i=>{const m=pdfjsLib.Util.transform(v.transform,i.transform);return{s:i.str,x:m[4],y:m[5],w:i.width}}))}
+  if(o.some(p=>p.some(i=>/L[IÍ]QUIDO A PERCIBIR/i.test(i.s)))){const x=parseSlip(o);if(!x)throw Error('Esta nómina no tiene una tabla que sepa leer. Puedes poner los datos a mano en Ajustes.');return x}
+  const r=parsePages(o);if(!r.days.length||!Object.keys(r.people).length)throw Error('No encuentro una tabla de turnos en «'+file.name+'».');
+  return r;
+}
+/* ---------- estado ---------- */
+const KEY='turnos-v1',$=s=>document.querySelector(s),main=$('#main'),foot=$('#foot'),dlg=$('#dlg'),fileIn=$('#file');
+const blank=()=>({me:null,hand:null,weeks:{},edits:{},pick:{},real:{},rate:{},pay:{},slips:{},close:{},ro:false});
+let S=blank();try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+/* datos guardados por la primera versión del prototipo */
+for(const m in S.weeks)if(!Array.isArray(S.weeks[m]))S.weeks[m]=[{...S.weeks[m],at:1}];
+for(const p in S.edits)for(const d in S.edits[p])if(!Array.isArray(S.edits[p][d]))S.edits[p][d]=[{...S.edits[p][d],at:Date.now()}];
+const bag=k=>S[k][S.me]||(S[k][S.me]={});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let tab='hoy',ref=null,pending=null,keep={};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nice=n=>n.toLowerCase().replace(/(^|\s)\p{L}/gu,c=>c.toUpperCase());
+const D=s=>new Date(s+'T12:00'),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)},today=()=>iso(new Date()),monday=s=>add(s,-((D(s).getDay()+6)%7));
+const fmt=(s,o)=>D(s).toLocaleDateString('es-ES',o),cap=s=>s[0].toUpperCase()+s.slice(1);
+const min=t=>+t.slice(0,2)*60+ +t.slice(3),span=([a,b])=>{const x=min(a);let y=min(b);if(y<=x)y+=1440;return[x,y]};
+const hours=c=>c?.type==='work'?c.shifts.reduce((n,s)=>{const[a,b]=span(s);return n+(b-a)/60},0):0,hf=h=>(Math.round(h*100)/100).toLocaleString('es-ES')+' h';
+const kind=s=>{const[a,b]=span(s);return b>=1440?'c':a<720?'m':'t'},KN={m:'Mañana',t:'Tarde',c:'Cierre'};
+const LN={off:'Libre',vac:'Vacaciones',fest:'Festivo',none:'No asignado',sick:'Baja',empty:'Sin datos'};
+const text=c=>!c?'Sin horario':c.type==='work'?c.shifts.map(s=>s.join(' – ')).join(' y '):LN[c.type];
+const kc=c=>!c||c.type==='empty'?'':c.type==='work'?'k-'+kind(c.shifts[0]):c.type==='none'?'k-n':'k-l';
+/* un día puede tener varias versiones; vale la elegida o, si no hay, la última */
+function versions(d){const out=[];let last=null;
+  for(const w of S.weeks[monday(d)]||[]){const c=w.people[S.me]?.[d];if(!c||c.type==='empty'||last&&same(last,c))continue;last=c;out.push({...c,at:w.at,src:'pdf',issued:w.issued})}
+  for(const e of S.edits[S.me]?.[d]||[])out.push({...e,src:'mano'});
+  return out.sort((a,b)=>a.at-b.at)}
+const picked=d=>S.pick[S.me]?.[d],get=d=>{const v=versions(d);return v.find(x=>x.at===picked(d))||v.at(-1)};
+const real=d=>S.real[S.me]?.[d],worked=d=>real(d)!=null?real(d)/60:hours(get(d));
+const eur=n=>n.toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+function rateFor(ym){const o=S.rate[S.me]||{},k=Object.keys(o).sort();return o[k.filter(x=>x<=ym).at(-1)??k[0]]||0}
+function undoable(){const old=JSON.stringify(S);return()=>{S=JSON.parse(old);save()}}
+const same=(a,b)=>text(a)===text(b);
+const I={hoy:'<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',semana:'<path d="M4 6h11M8 12h12M4 18h8"/>',mes:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',add:'<path d="M12 5v14M5 12h14"/>',set:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',nomina:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/>',prev:'<path d="M15 5l-7 7 7 7"/>',next:'<path d="M9 5l7 7-7 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
+const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`,ib=(n,a,l)=>`<button class="ic" data-a="${a}" aria-label="${l}">${svg(n)}</button>`;
+let tt;function toast(m,undo){const t=$('#toast');t.textContent=m;t.hidden=false;if(undo){const b=document.createElement('button');b.textContent='Deshacer';b.onclick=()=>{undo();t.hidden=true;render()};t.append(b)}clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
+/* ---------- pantallas ---------- */
+const left=m=>{const d=Math.floor(m/1440),h=Math.floor(m%1440/60),n=Math.round(m%60);return d?`${d} d ${h} h`:h?`${h} h ${n} min`:`${n} min`};
+function upcoming(){const n=new Date(),t=today(),out=[];for(let i=-1;i<60;i++){const d=add(t,i),c=get(d);if(c?.type!=='work')continue;
+  for(const s of c.shifts){const[a,b]=span(s),z=new Date(d+'T00:00'),A=new Date(z),B=new Date(z);A.setMinutes(a);B.setMinutes(b);if(B>n)out.push({d,s,A,B})}}return out}
+const rel=d=>d===today()?'Hoy':d===add(today(),1)?'Mañana':d===add(today(),-1)?'Desde ayer':cap(fmt(d,{weekday:'long',day:'numeric',month:'long'}));
+const dayBox=(d,c)=>`<span class="day ${kc(c)||'k-n'}">${fmt(d,{weekday:'short'})}<b>${D(d).getDate()}</b></span>`;
+const meta=d=>{const c=get(d),a=[];if(real(d)!=null)a.push('hiciste '+hf(real(d)/60));else if(c?.type==='work')a.push(hf(hours(c)));if(versions(d).length>1)a.push('horario cambiado');return a.join(' · ')};
+const rowDay=d=>{const c=get(d);return`<button class="row" data-a="day" data-d="${d}">${dayBox(d,c)}<span><strong>${text(c)}</strong><span class="mute small">${meta(d)}</span></span></button>`};
+function ask(){if(S.ro)return'';for(const i of[0,-1]){const d=add(today(),i),c=get(d);if(c?.type!=='work'||real(d)!=null)continue;
+  const e=new Date(d+'T00:00');e.setMinutes(span(c.shifts.at(-1))[1]);if(e>new Date())continue;
+  return`<div class="ask k-l"><h2>¿Hiciste ${hf(hours(c))} ${i?'ayer':'hoy'}?</h2><p>El turno era ${text(c)}.</p><div class="seg"><button data-a="asplan" data-d="${d}">Sí, esas</button><button data-a="day" data-d="${d}">Más o menos</button></div></div>`}return''}
+function vHoy(){
+  const u=upcoming(),x=u[0],t=get(today()),head=`<div class="top"><h2>Hola, ${esc(nice(S.me).split(' ')[0])}</h2>${ib('set','settings','Ajustes')}</div>`;
+  let h;
+  if(x){const on=x.A<=new Date();
+    h=`<section class="hero k-${kind(x.s)}">${head}<p class="when">${on?'Estás trabajando':rel(x.d)}</p><p class="time">${on?x.s[1]:x.s[0]}</p><p class="sub">${on?`Sales en ${left((x.B-new Date())/6e4)}`:`Entras en ${left((x.A-new Date())/6e4)} y sales a las ${x.s[1]}`}</p>${!on&&t&&t.type!=='work'?`<p>Hoy: ${text(t).toLowerCase()}</p>`:''}</section>`}
+  else h=`<section class="hero k-l">${head}<p class="when">Próximo turno</p><h1>No hay más turnos guardados</h1><p class="sub" style="margin-top:10px">Añade el PDF de la semana o ponlos a mano.</p></section>`;
+  const ds=[];for(let i=0;i<8;i++){const d=add(today(),i);if(get(d))ds.push(d)}
+  return h+`<section class="pad">${ask()}<h2>Próximos días</h2>${ds.map(rowDay).join('')||'<p class="mute">Sin horario todavía.</p>'}</section>`;
+}
+const T0=480,T1=1620,pos=x=>Math.max(0,Math.min(100,(x-T0)/(T1-T0)*100));
+const track=c=>c?.type==='work'?`<div class="track">${c.shifts.map(s=>{const[a,b]=span(s);return`<i class="k-${kind(s)}" style="left:${pos(a)}%;width:${pos(b)-pos(a)}%"></i>`}).join('')}</div>`:`<div class="track ${kc(c)}"></div>`;
+function nav2(title,sub){return`<div class="top">${ib('prev','prev','Anterior')}<div style="text-align:center"><h1 style="font-size:26px">${title}</h1><button data-a="now" class="mute small" style="min-height:32px">${sub}</button></div>${ib('next','next','Siguiente')}</div>`}
+function vSemana(){
+  const m=monday(ref),ds=[0,1,2,3,4,5,6].map(i=>add(m,i)),any=ds.some(get),tot=ds.reduce((n,d)=>n+worked(d),0),a=D(ds[0]),b=D(ds[6]);
+  const title=a.getMonth()===b.getMonth()?`${a.getDate()} al ${b.getDate()} de ${fmt(m,{month:'long'})}`:`${a.getDate()} ${fmt(m,{month:'short'})} al ${b.getDate()} ${fmt(ds[6],{month:'short'})}`;
+  return`<section class="pad">${nav2(title,any?hf(tot)+' en total':'Ir a esta semana')}
+  ${any?'':'<p class="k-l" style="border-radius:16px;padding:14px;margin:8px 0">Aún no hay horario de esta semana. Añade el PDF o toca un día para ponerlo a mano.</p>'}
+  <div class="axis" aria-hidden="true">${[[12,'12'],[16,'16'],[20,'20'],[24,'00']].map(([h,l])=>`<span style="left:${pos(h*60)}%">${l}</span>`).join('')}</div>
+  ${ds.map(d=>{const c=get(d),o=versions(d).filter(v=>v.at!==c.at).at(-1);return`<button class="wk ${d===today()?'now':''}" data-a="day" data-d="${d}"><span class="l"><b>${cap(fmt(d,{weekday:'long'}))} ${D(d).getDate()}</b><span>${text(c)}</span></span>${track(c)}${o||real(d)!=null?`<span class="small mute" style="display:block;margin-top:6px">${[real(d)!=null?'Hiciste '+hf(real(d)/60):'',o?`Antes: <span class="old">${text(o)}</span>`:''].filter(Boolean).join(' · ')}</span>`:''}${c?.note?`<span class="note" style="margin:8px 0 0">Nota en el PDF: ${esc(c.note)}</span>`:''}</button>`}).join('')}</section>`;
+}
+/* ---------- sueldo con datos de nómina ---------- */
+const byMonth=(o,ym)=>{const k=Object.keys(o||{}).sort();return o?.[k.filter(x=>x<=ym).at(-1)??k[0]]},payFor=ym=>byMonth(S.pay[S.me],ym);
+const shiftYm=(ym,n)=>{const d=D(ym+'-01');d.setMonth(d.getMonth()+n);return iso(d).slice(0,7)};
+/* si se hicieron más o menos horas que en el horario: en un cierre se mueve la entrada; en los demás, la salida */
+function night(d,c,h=worked(d)){const g=get(d),out=[0,0];if(g?.type!=='work')return out;const sh=g.shifts.map(span),diff=Math.round((h-hours(g))*60),l=sh.at(-1);if(l[1]>1440)l[0]=Math.min(l[1],l[0]-diff);else l[1]=Math.max(l[0],l[1]+diff);
+  const a=min(c.s1);let b=min(c.s2),e=min(c.e);if(b<=a)b+=1440;while(e<=b)e+=1440;
+  for(const[x,y]of sh)for(const o of[0,-1440]){out[0]+=Math.max(0,Math.min(y,b+o)-Math.max(x,a+o));out[1]+=Math.max(0,Math.min(y,e+o)-Math.max(x,b+o))}return out.map(v=>v/60)}
+/* mes natural, del 1 al último día. Las horas de más son las que pasan del contrato dentro de cada semana
+   y cada mes empieza de cero: lo trabajado a final del mes anterior no cuenta para llegar al contrato. En un mes con nómina subida mandan las fechas de su registro. */
+function estimate(ym,asPaid){const c=payFor(ym),sd=S.slips[S.me]?.[ym]?.days||{},W=d=>asPaid&&sd[d]!=null?sd[d]:worked(d),reg=Object.keys(sd).sort(),from=reg[0]||ym+'-01',to=reg.at(-1)||add(shiftYm(ym,1)+'-01',-1),wk={},wx={},ex={};let n1=0,n2=0,miss=0,tot=0,comp=0,cum=0;
+  for(let d=from;d<=to;d=add(d,1)){const m=monday(d),h=W(d);if(d===m)cum=0;const x=Math.max(0,cum+h-c.week)-Math.max(0,cum-c.week);cum+=h;
+    wk[m]=(wk[m]||0)+h;wx[m]=(wx[m]||0)+x;ex[d]=x;tot+=h;comp+=x;if(!get(d)&&real(d)==null)miss++;const[a,b]=night(d,c,h);n1+=a;n2+=b}
+  const fixed=c.base+c.extra,gross=fixed+comp*c.comp+n1*c.n1+n2*c.n2;
+  return{c,from,to,wk,wx,ex,n1,n2,miss,tot,comp,fixed,gross,net:gross*(1-c.ded/100)}}
+/* ¿alguna nómina, junto con sus horarios, confirma las horas de nocturnidad? */
+const nightOk=()=>Object.keys(S.slips[S.me]||{}).sort().reverse().find(ym=>{const e=estimate(ym,true),h=S.slips[S.me][ym].h;return!e.miss&&e.n1+e.n2>0&&Math.abs(e.n1-h[1])<.01&&Math.abs(e.n2-h[2])<.01});
+const dm=d=>fmt(d,{day:'numeric',month:'short'});
+function payBand(ym){const e=estimate(ym),sl=S.slips[S.me]?.[ym],mes=fmt(ym+'-01',{month:'long'});
+  return`<button class="pay" data-a="paysheet" data-v="${ym}"><span>${sl?'Nómina cobrada de':'Nómina estimada de'} ${mes}</span><b>${eur(sl?sl.net:e.net)}</b><span>${sl?'':`Neto, con ${hf(e.tot)} de trabajo<br>${hf(e.comp)} de más y ${hf(e.n1+e.n2)} de noche${e.miss?`<br>${e.miss===1?'Falta 1 día':`Faltan ${e.miss} días`} por rellenar`:''}<br>`}<u>Ver desglose</u></span></button>`}
+function vNomina(){
+  const ym=ref.slice(0,7),f=ym+'-01',mes=fmt(f,{month:'long'}),cur=today().slice(0,7),head=nav2(cap(mes)+' '+ym.slice(0,4),ym===cur?'Nómina de este mes':'Ir a este mes');
+  if(!payFor(ym)){const n=new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();
+    return`<section class="pad">${head}${rateFor(ym)?money(f,n):`<div class="net"><span>Tu nómina de ${mes}</span><b>¿? €</b><span>Falta saber cómo cobras.</span></div>`}
+    <p>Para ver el desglose completo, con horas de más, nocturnidad y descuentos, sube una nómina tuya. De ahí sale todo.</p>${S.ro?'':`<div class="stack" style="margin-top:16px"><button class="big" data-a="pick">Leer una nómina en PDF</button><button class="big alt" data-a="payedit" data-v="${ym}">Poner los datos a mano</button></div>`}</section>`}
+  const e=estimate(ym,true),c=e.c,sl=S.slips[S.me]?.[ym],p=v=>eur(v)+'/h',paid=!!sl,mine=e.net,plan=estimate(ym);
+  /* mes cobrado: manda lo que dice la nómina */
+  const hrs=d=>paid?sl.days[d]||0:worked(d);
+  if(paid){[e.comp,e.n1,e.n2]=sl.h;e.gross=sl.gross;e.net=sl.net;e.tot=0;for(const m in e.wk){e.wk[m]=0;for(let i=0;i<7;i++){const d=add(m,i);if(d>=e.from&&d<=e.to)e.wk[m]+=hrs(d)}e.wx[m]=Math.max(0,e.wk[m]-c.week);e.tot+=e.wk[m]}}
+  const other=paid?e.gross-e.fixed-e.comp*c.comp-e.n1*c.n1-e.n2*c.n2:0,nt=e.n1*c.n1+e.n2*c.n2,cv=e.comp*c.comp;
+  const L=(t,x,v)=>`<div class="pl"><span>${t}${x?`<small>${x}</small>`:''}</span><b>${eur(v)}</b></div>`;
+  const off=sl?Object.keys(sl.days).filter(d=>(get(d)||real(d)!=null)&&Math.abs(worked(d)-sl.days[d])>.01):[];
+  const mix=[['Fijo',e.fixed,'#cfeef5'],['Horas de más',cv,'var(--m)'],['Nocturnidad',nt,'var(--t)']].filter(x=>x[1]>0);
+  const weeks=Object.entries(e.wk).map(([m,h])=>{let ds='';for(let i=0;i<7;i++){const d=add(m,i);if(d<e.from||d>e.to||!hrs(d))continue;const[a,b]=night(d,c,hrs(d)),g=get(d),x=[a?hf(a)+' de nocturnidad 1':'',b?hf(b)+' de nocturnidad 2':'',e.ex[d]?hf(e.ex[d])+' de más':''].filter(Boolean).join(', ');
+      ds+=`<button class="dd" data-a="day" data-d="${d}"><span>${cap(fmt(d,{weekday:'long',day:'numeric'}))}<small>${g?.type==='work'?text(g):real(d)!=null?'Horas apuntadas':'Según la nómina'}${x?'<br>'+x:''}</small></span><b>${hf(hrs(d))}</b></button>`}
+    return`<div class="wkh"><span>${dm(m<e.from?e.from:m)} al ${dm(add(m,6)>e.to?e.to:add(m,6))}</span><span>${hf(h)}${e.wx[m]?`, ${hf(e.wx[m])} de más`:''}</span></div>${ds||'<p class="mute small" style="padding:9px 0">Sin horas de trabajo.</p>'}`}).join('');
+  return`<section class="pad">${head}
+  <div class="net"><span>${paid?'Neto cobrado':sl?'Neto que calcula la app':'Neto estimado'}</span><b>${eur(e.net)}</b><div class="mix" aria-hidden="true">${mix.map(x=>`<i style="background:${x[2]};flex:${x[1]} 1 0"></i>`).join('')}</div><div class="key">${mix.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join('')}</div></div>
+  ${sl?`<p class="k-l" style="border-radius:18px;padding:14px 16px;margin-bottom:20px">${e.miss?'Datos de tu nómina. Añade los horarios de esas semanas y la app comprobará si te pagaron todas las horas.':`Con las horas pagadas, la app calcula <b>${eur(mine)}</b>. ${Math.abs(mine-sl.net)<1?'El cálculo cuadra con tu nómina.':`Son ${eur(Math.abs(mine-sl.net))} de diferencia.`}`}</p>${off.length?`<p class="note" style="margin-bottom:20px">${plan.miss?'':`Según tus horarios eran ${hf(plan.tot)} y te pagaron ${hf(e.tot)}. `}Días que no coinciden:<br>${off.map(d=>`${cap(fmt(d,{weekday:'short',day:'numeric',month:'short'}))}: ${hf(worked(d))} apuntadas, ${hf(sl.days[d])} pagadas`).join('<br>')}<br>Si ese día cambió el turno, tócalo abajo y apunta las horas reales.</p>`:''}`:''}
+  <h2>Lo que suma</h2>${L('Salario base','Por tus '+hf(c.week)+' de contrato a la semana',c.base)}${c.extra?L('Pagas extra','La parte que toca cada mes',c.extra):''}${L('Horas de más',`${hf(e.comp)} a ${p(c.comp)}`,cv)}${L('Nocturnidad 1',`${hf(e.n1)} a ${p(c.n1)}, de ${c.s1} a ${c.s2}`,e.n1*c.n1)}${L('Nocturnidad 2',`${hf(e.n2)} a ${p(c.n2)}, de ${c.s2} a ${c.e}`,e.n2*c.n2)}${other>.005?L('Otros conceptos','',other):''}<div class="pl sub2"><span>Total bruto</span><b>${eur(e.gross)}</b></div>
+  <h2 style="margin-top:26px">Lo que resta</h2>${L('Seguridad Social e IRPF',paid?'Lo que pone tu nómina':c.ded.toLocaleString('es-ES')+' % del bruto',e.net-e.gross)}<div class="pl tot"><span>Neto</span><b>${eur(e.net)}</b></div>
+  <h2 style="margin-top:26px">Tus horas del mes</h2><p class="mute">${sl?`Tu nómina registra del ${dm(e.from)} al ${dm(e.to)}: ${hf(e.tot)}.`:`Del ${dm(e.from)} al ${dm(e.to)}: ${hf(e.tot)} de trabajo.`}</p>${weeks}
+  ${e.miss&&!paid?`<p class="note" style="margin-top:16px">${e.miss===1?'Falta 1 día':`Faltan ${e.miss} días`} por rellenar este mes. Si estabas de vacaciones no pasa nada: van en el fijo.</p>`:''}
+  ${S.ro?'':`<button class="big alt" style="margin-top:26px" data-a="payedit" data-v="${ym}">Cambiar datos del sueldo</button>`}
+  <p class="mute small" style="margin-top:16px">Es orientativo. No incluye pluses que no salgan en tu nómina, como festivos trabajados.</p></section>`}
+let pf=null;
+const nf=v=>v?String(Math.round(v*1000)/1000).replace('.',','):'',FIELDS=[['base','Salario base al mes (€)'],['extra','Pagas extra al mes (€)'],['week','Horas de contrato a la semana'],['ded','Descuentos (%)'],['comp','Hora de más (€)'],['n1','Plus nocturnidad 1 (€/h)'],['n2','Plus nocturnidad 2 (€/h)']];
+function openPay(sl,ym){const old=payFor(sl?sl.ym:ym);pf={sl,ym:sl?sl.ym:ym,c:{base:0,extra:0,week:0,comp:0,n1:0,n2:0,ded:0,s1:'22:00',s2:'00:00',e:'06:00',...old,...(sl?sl.cfg:{})}};
+  const words=norm(S.me).split(/\s+/),other=sl&&!S.hand&&!words.every(w=>norm(sl.text).includes(w));
+  show(`<div class="stack"><div class="top"><h1 style="font-size:26px">${sl?'Nómina de '+fmt(pf.ym+'-01',{month:'long',year:'numeric'}):'Datos del sueldo'}</h1>${ib('x','close','Cerrar')}</div>
+  ${other?`<p class="note">Ojo: en esta nómina no veo el nombre ${esc(nice(S.me))}.</p>`:''}${sl?`<p>Neto cobrado: <b>${eur(sl.net)}</b>. Revisa lo que he leído.</p>`:''}${sl&&Math.abs(sl.odd)>1?`<p class="note">Hay ${eur(sl.odd)} en conceptos que no reconozco. No los sumaré a los demás meses.</p>`:''}
+  <div class="two">${FIELDS.map(([k,l])=>`<label for="p_${k}">${l}<input type="text" inputmode="decimal" id="p_${k}" value="${nf(pf.c[k])}"></label>`).join('')}</div>
+  ${sl?'<p class="mute small">Las horas de contrato las he deducido del registro de horas.</p>':''}
+  <h2 style="margin-top:22px">Horario de la nocturnidad</h2><div class="two"><label for="p_s1">La 1 empieza<input type="time" id="p_s1" value="${pf.c.s1}"></label><label for="p_s2">La 2 empieza<input type="time" id="p_s2" value="${pf.c.s2}"></label><label for="p_e">Termina<input type="time" id="p_e" value="${pf.c.e}"></label></div>
+  <p class="mute small">${nightOk()?`Comprobadas con tus horarios y tu nómina de ${fmt(nightOk()+'-01',{month:'long'})}.`:'Estas horas son un supuesto si no las has cambiado: la nómina no las dice.'}</p><p class="note" id="perr" hidden></p>
+  <button class="big" data-a="paysave">Guardar</button>${sl?'<p class="mute small">Solo se guardan importes y horas. Ni DNI, ni Seguridad Social, ni cuenta bancaria.</p>':''}</div>`)}
+function money(f,n){if(payFor(f.slice(0,7)))return payBand(f.slice(0,7));let done=0,todo=0,diff=0,miss=0;for(let i=0;i<n;i++){const d=add(f,i),c=get(d),h=worked(d);if(!c&&real(d)==null)miss++;
+  if(real(d)!=null)diff+=h-hours(c);let past=d<today()||real(d)!=null;if(d===today()&&c?.type==='work'){const e=new Date(d+'T00:00');e.setMinutes(span(c.shifts.at(-1))[1]);past=past||e<=new Date()}if(past)done+=h;else todo+=h}
+  const p=rateFor(f.slice(0,7));if(!p)return S.ro?'':`<button class="pay" data-a="settings"><span class="sub">¿Cuánto cobrarás este mes?</span><br><u>Añade una nómina o tu precio por hora</u></button>`;
+  return`<div class="pay"><span>Estimación de ${fmt(f,{month:'long'})}</span><b>${eur((done+todo)*p)}</b><span>${done?`Hecho: ${hf(done)}, ${eur(done*p)}`:''}${done&&todo?'<br>':''}${todo?`Previsto: ${hf(todo)}, ${eur(todo*p)}`:''}${diff?`<br>${hf(Math.abs(diff))} ${diff>0?'más':'menos'} que el horario`:''}${miss?`<br>${miss===1?'Falta el horario de 1 día':`Faltan los horarios de ${miss} días`}`:''}</span></div>`}
+function vMes(){
+  const f=ref.slice(0,8)+'01',s=monday(f),n=new Date(+ref.slice(0,4),+ref.slice(5,7),0).getDate(),cnt={m:0,t:0,c:0,l:0};let tot=0,cells='';
+  for(let i=0;i<D(f).getDate()+((D(f).getDay()+6)%7)-1;i++)cells+='<span></span>';
+  for(let i=0;i<n;i++){const d=add(f,i),c=get(d);tot+=worked(d);if(c?.type==='work')cnt[kind(c.shifts.at(-1))]++;else if(c&&['off','vac','fest'].includes(c.type))cnt.l++;
+    const w=c?.type==='work';
+    cells+=`<button class="${w?'':kc(c)} ${d===today()?'today':''}" data-a="day" data-d="${d}" aria-label="${fmt(d,{day:'numeric',month:'long'})}: ${text(c)}">${i+1}${w?c.shifts.map(s=>`<small class="k-${kind(s)}">${s[0]}<br>${s[1]}</small>`).join(''):c?.type==='none'?'<small>?</small>':''}</button>`}
+  return`<section class="pad">${nav2(cap(fmt(f,{month:'long'}))+' '+f.slice(0,4),hf(tot)+' este mes')}${money(f,n)}
+  <div class="cal" style="margin-top:12px">${['L','M','X','J','V','S','D'].map(x=>`<em>${x}</em>`).join('')}${cells}</div>
+  <div class="sum"><div class="k-m"><b>${cnt.m}</b>Mañanas</div><div class="k-t"><b>${cnt.t}</b>Tardes</div><div class="k-c"><b>${cnt.c}</b>Cierres</div><div class="k-l"><b>${cnt.l}</b>Libres</div></div>
+  <p class="mute small" style="margin-top:14px">Arriba, la hora de entrada; abajo, la de salida. Si hay dos bloques, es turno partido. Con «?» está sin asignar.</p></section>`;
+}
+const vWelcome=()=>`<section class="welcome"><h1>Tus turnos, de un vistazo</h1><div class="deco" aria-hidden="true"><i style="background:#fff;width:46%"></i><i style="background:var(--t);width:52%;margin-left:26%"></i><i style="background:var(--c);width:48%;margin-left:52%"></i><i style="background:#cfeef5"></i></div>
+<div class="stack"><p class="sub">Añade el PDF de la semana y busca tu nombre, o pon los turnos a mano.</p><button class="big" data-a="pick">Elegir PDF</button><button class="big alt" data-a="byhand">Ponerlos a mano</button><button data-a="demo" style="width:100%;font-weight:800;text-decoration:underline">Probar con un ejemplo</button><p class="small">El PDF se lee aquí mismo y no se envía a ningún sitio.</p></div></section>`;
+let q='';
+function people(){const s=new Set();for(const w of pending?Object.values(pending):Object.values(S.weeks).flat())Object.keys(w.people).forEach(p=>s.add(p));if(!pending)for(const p of[S.hand,S.me])if(p)s.add(p);return[...s].sort((a,b)=>a.localeCompare(b,'es'))}
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const plist=()=>people().filter(p=>norm(p).includes(norm(q))).map(p=>`<button class="person" data-a="iam" data-p="${esc(p)}" aria-pressed="${p===S.me}">${esc(nice(p))}${p===S.me?' (ahora)':''}</button>`).join('')||'<p class="mute pad">Nadie con ese nombre.</p>';
+function vPeople(){return`<section class="pad"><div class="top"><h1>¿Quién eres?</h1>${ib('x','cancel','Cancelar')}</div><p class="mute" style="margin:8px 0 14px">${S.me&&pending?`${esc(nice(S.me))} no aparece en este PDF. Elige tu nombre o cancela.`:'Lo recordaremos para los próximos PDF. Puedes cambiarlo en Ajustes.'}</p><input type="search" id="q" placeholder="Busca tu nombre" aria-label="Busca tu nombre" value="${esc(q)}"><div id="pl" style="margin-top:8px">${plist()}</div></section>`}
+const lastPdf=d=>versions(d).filter(v=>v.src==='pdf').at(-1),isOld=(m,w)=>!!S.weeks[m]?.length&&w.issued<S.weeks[m].at(-1).issued;
+/* solo pregunta si el PDF trae algo nuevo ese día y lo que vale ahora lo pusiste tú */
+const clashes=(d,c)=>{const e=get(d),o=lastPdf(d);return!!e&&c.type!=='empty'&&!same(e,c)&&!(o&&same(o,c))&&(e.src==='mano'||picked(d)===e.at)};
+function vReview(){
+  let ch=0;const body=Object.entries(pending).sort().map(([m,w])=>{
+    const older=isOld(m,w),row=w.people[S.me];
+    if(!row)return`<h2 style="margin-top:22px">Semana del ${fmt(m,{day:'numeric',month:'long'})}</h2><p class="mute">No apareces en este PDF.</p>`;
+    return`<h2 style="margin-top:22px">Semana del ${fmt(m,{day:'numeric',month:'long'})}</h2>${older?'<span class="note">Este PDF es más antiguo que el que ya tenías. Irá al historial y no cambiará tus turnos.</span>':''}`+w.days.map(d=>{
+      const c=row[d],o=lastPdf(d),e=get(d),diff=!older&&o&&!same(o,c),clash=!older&&clashes(d,c);if(diff)ch++;
+      return`<div class="row">${dayBox(d,c)}<span style="flex:1"><strong>${diff?`<span class="old">${text(o)}</span><br>`:''}${text(c)}</strong>${c.note?`<span class="note">Nota en el PDF: ${esc(c.note)}</span>`:''}${clash?`<span class="small mute">Tú tenías puesto ${text(e)}</span><span class="seg" style="margin-top:6px"><button data-a="keep" data-d="${d}" data-v="1" aria-pressed="${keep[d]!==false}">Dejar el mío</button><button data-a="keep" data-d="${d}" data-v="" aria-pressed="${keep[d]===false}">Usar el PDF</button></span>`:''}</span></div>`}).join('')}).join('');
+  const known=Object.keys(pending).some(m=>S.weeks[m]?.some(w=>w.people[S.me]));
+  return`<section class="pad"><div class="top"><h1>${known?(ch?`${ch} ${ch===1?'día cambia':'días cambian'}`:'Sin cambios'):'¿Está todo bien?'}</h1>${ib('x','cancel','Cancelar')}</div><p class="mute" style="margin-top:8px">Turnos de ${esc(nice(S.me))}. <button data-a="who" style="text-decoration:underline">No soy yo</button></p>${body}</section>`;
+}
+let view='tabs';
+function render(keepScroll){
+  const y=main.scrollTop,has=S.me&&(S.hand||Object.keys(S.weeks).length);ref=ref||today();foot.className='';
+  if(view==='who')main.innerHTML=vPeople(),foot.innerHTML='';
+  else if(view==='review')main.innerHTML=vReview(),foot.className='foot',foot.innerHTML='<button class="big" data-a="accept">Guardar mis turnos</button>';
+  else if(!has)main.innerHTML=vWelcome(),foot.innerHTML='';
+  else{main.innerHTML={hoy:vHoy,semana:vSemana,mes:vMes,nomina:vNomina}[tab]();
+    foot.innerHTML=`<nav aria-label="Vistas">${[['hoy','Hoy'],['semana','Semana'],['mes','Mes'],['nomina','Nómina']].map(([k,l])=>`<button data-a="tab" data-t="${k}" ${tab===k?'aria-current="page"':''}>${svg(k)}${l}</button>`).join('')}${S.ro?'':`<button class="add" data-a="plus" aria-label="Añadir turnos">${svg('add')}</button>`}</nav>`}
+  main.scrollTop=keepScroll===true?y:0;
+}
+/* ---------- importar ---------- */
+let before=null,olds=[];
+function incoming(list){
+  if(!pending)before=JSON.stringify(S);
+  pending={};keep={};olds=[];for(const w of[...list].sort((a,b)=>a.issued<b.issued?-1:a.issued>b.issued?1:0)){const m=monday(w.days[0]);if(pending[m])olds.push([m,pending[m]]);pending[m]=w}
+  view=S.me&&Object.values(pending).some(w=>w.people[S.me])?'review':'who';q='';render();
+}
+let queue=[];
+function nextSlip(){const x=queue.shift();if(!x)return;if(!S.me){queue=[];return toast('Primero añade tu horario o pon tu nombre, y después la nómina.')}openPay(x)}
+fileIn.onchange=async()=>{const fs=[...fileIn.files];fileIn.value='';if(!fs.length)return;toast('Leyendo el PDF…');
+  const ok=[],bad=[];for(const f of fs)try{ok.push(await readPdf(f))}catch(e){bad.push(/tabla|cargar/.test(e.message)?e.message:'No se puede leer «'+f.name+'».')}
+  $('#toast').hidden=true;queue=ok.filter(x=>x.slip);const sch=ok.filter(x=>!x.slip);if(sch.length)incoming(sch);else nextSlip();if(bad.length)toast(bad[0])};
+function demo(){
+  const W=s=>({type:'work',shifts:s.split('+').map(x=>x.split('-'))}),o={type:'off',shifts:[]},n={type:'none',shifts:[]},A='09:00-15:00',B='14:00-18:00+20:00-23:00',C='20:00-01:30',E='16:00-22:00';
+  const p={'LUCIA EJEMPLO':[A,A,o,o,B,C,C],'MARCOS EJEMPLO':[o,o,E,C,C,A,n],'SARA EJEMPLO':[C,B,A,A,o,o,E]};
+  incoming([-7,0,7].map((k,j)=>{const m=add(monday(today()),k),days=[0,1,2,3,4,5,6].map(i=>add(m,i));return{days,issued:add(m,-5),people:Object.fromEntries(Object.entries(p).map(([a,v])=>[a,Object.fromEntries(days.map((d,i)=>{const x=v[(i+j*2)%7];return[d,typeof x==='string'?W(x):x]}))]))}}));
+}
+/* ---------- editor y ajustes ---------- */
+let ed=null;
+const show=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()},long=d=>cap(fmt(d,{weekday:'long',day:'numeric',month:'long'}));
+const stamp=v=>v.src==='pdf'?'PDF del '+(v.issued?fmt(v.issued,{day:'numeric',month:'short'}):'horario'):'A mano, '+new Date(v.at).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function openDay(d){
+  const c=get(d),vs=versions(d).reverse(),h=worked(d),diff=real(d)!=null?h-hours(c):0,past=d<=today();
+  if(!c&&!S.ro&&real(d)==null&&!past)return openEdit(d);
+  show(`<div class="stack"><div class="top"><h1 style="font-size:26px">${long(d)}</h1>${ib('x','close','Cerrar')}</div>
+  <p class="${kc(c)||'k-n'}" style="border-radius:18px;padding:14px 16px;font-size:20px;font-weight:800">${text(c)}</p>
+  ${S.ro?'':`<button class="big alt" data-a="edit" data-d="${d}">${c?'Cambiar horario':'Poner horario'}</button>`}
+  ${past?`<h2 style="margin-top:22px">Horas hechas</h2>${S.ro?`<p>${hf(h)}</p>`:`<div class="step"><button data-a="step" data-d="${d}" data-v="-15" aria-label="Quitar 15 minutos">−</button><span aria-live="polite"><b>${hm(h)}</b><span class="mute small">${real(d)==null?'según el horario':diff?`${hm(Math.abs(diff))} ${diff>0?'más':'menos'} que el horario`:'confirmadas'}</span></span><button data-a="step" data-d="${d}" data-v="15" aria-label="Sumar 15 minutos">+</button></div>${real(d)!=null?`<button data-a="unreal" data-d="${d}" style="font-weight:800;text-decoration:underline">Volver a las del horario</button>`:''}`}`:''}
+  ${vs.length>1||vs[0]?.src==='mano'?`<h2 style="margin-top:22px">Historial del horario</h2><div>${vs.map(v=>`<div class="ver"><span><strong class="${v.at===c.at?'':'old'}">${text(v)}</strong><span class="mute small">${stamp(v)}</span></span>${v.src==='mano'&&!S.ro?`<button data-a="delver" data-d="${d}" data-v="${v.at}">Quitar</button>`:''}${v.at===c.at?'<span class="tag">Vale este</span>':S.ro?'':`<button data-a="usever" data-d="${d}" data-v="${v.at}">Usar</button>`}</div>`).join('')}</div>`:''}</div>`)}
+const hm=h=>{const m=Math.round(h*60),x=Math.floor(m/60),y=m%60;return y?(x?x+' h ':'')+y+' min':x+' h'};
+/* los turnos que más se repiten, para ponerlos de un toque */
+function usual(){const n={};const ds=new Set([...Object.values(S.weeks).flatMap(a=>a[0].days),...Object.keys(S.edits[S.me]||{})]);for(const d of ds){const c=get(d);if(c?.type==='work'){const k=JSON.stringify(c.shifts);n[k]=(n[k]||0)+1}}return Object.entries(n).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0])}
+function openEdit(d){const c=get(d);ed={d,type:c?c.type:'work',shifts:c?.shifts?.length?c.shifts.map(s=>[...s]):[['09:00','15:00']],us:usual()};drawEdit()}
+function drawEdit(err){show(`<div class="stack"><div class="top"><h1 style="font-size:26px">${long(ed.d)}</h1>${ib('x','close','Cerrar')}</div>
+ <div class="seg">${Object.entries({work:'Trabajo',off:'Libre',vac:'Vacaciones',fest:'Festivo',sick:'Baja',none:'No asignado'}).map(([k,l])=>`<button data-a="type" data-t="${k}" aria-pressed="${ed.type===k}">${l}</button>`).join('')}</div>
+ ${ed.type==='work'?ed.shifts.map((s,i)=>`<div class="tr"><input type="time" id="a${i}" aria-label="Entrada" value="${esc(s[0])}"><span>a</span><input type="time" id="b${i}" aria-label="Salida" value="${esc(s[1])}">${ed.shifts.length>1?`<button class="ic" data-a="del" data-i="${i}" aria-label="Quitar tramo">${svg('x')}</button>`:'<span></span>'}</div>`).join('')+(ed.shifts.length<3?'<button data-a="more" style="font-weight:800;text-decoration:underline">Añadir otro tramo</button>':'')+(ed.us.length?`<p class="mute small">Los que más repites</p><div class="seg">${ed.us.map(k=>`<button data-a="fill" data-v="${esc(k)}">${JSON.parse(k).map(x=>x.join(' – ')).join(' y ')}</button>`).join('')}</div>`:''):''}
+ ${err?`<p class="note">${err}</p>`:''}<button class="big" data-a="saveday">Guardar</button><button class="big alt" data-a="savenext">Guardar y seguir con el ${fmt(add(ed.d,1),{weekday:'long'})}</button></div>`)}
+function openPlus(){show(`<div class="stack"><div class="top"><h1>Añadir turnos</h1>${ib('x','close','Cerrar')}</div><button class="big" data-a="pick">Desde un PDF</button><button class="big alt" data-a="edit" data-d="${plusDay()}">A mano, desde el ${fmt(plusDay(),{weekday:'long',day:'numeric'})}</button><p class="mute small">Para otro día, tócalo en Semana o en Mes.</p></div>`)}
+/* primer día sin horario: de la semana que se está mirando, o desde hoy */
+function plusDay(){const s=tab==='semana'?monday(ref):tab==='mes'&&ref.slice(0,7)!==today().slice(0,7)?ref.slice(0,8)+'01':today();for(let i=0;i<60;i++)if(!get(add(s,i)))return add(s,i);return s}
+dlg.addEventListener('input',e=>{const m=e.target.id.match(/^([ab])(\d)$/);if(m)ed.shifts[m[2]][m[1]==='a'?0:1]=e.target.value});
+function putDay(d,v){const c=get(d);if(c&&same(c,v))return;const o=versions(d).find(x=>same(x,v));if(o){bag('pick')[d]=o.at;return save()}
+  const e=bag('edits');(e[d]||(e[d]=[])).push({...v,at:Date.now()});delete bag('pick')[d];save()}
+function openSettings(){dlg.innerHTML=`<div class="stack"><div class="top"><h1>Ajustes</h1>${ib('x','close','Cerrar')}</div>
+ <h2>Quién soy</h2><p>${esc(nice(S.me))}</p><button class="big alt" data-a="who">Cambiar de persona</button>
+ ${S.ro?'':`<h2 style="margin-top:22px">Sueldo</h2><button class="big alt" data-a="pick">Leer una nómina en PDF</button><button class="big alt" data-a="payedit" data-v="${today().slice(0,7)}">${payFor(today().slice(0,7))?'Cambiar datos del sueldo':'Poner los datos a mano'}</button>`}${S.ro||payFor(today().slice(0,7))?'':`<label class="lab" for="rate" style="margin-top:22px">O calcula solo con un precio por hora (€)</label><input type="text" inputmode="decimal" id="rate" placeholder="Por ejemplo, 8,50" value="${rateFor(today().slice(0,7))?String(rateFor(today().slice(0,7))).replace('.',','):''}"><p class="mute small" id="ratemsg">Si cambia, vale desde este mes y los anteriores se quedan igual. Pon el neto si quieres ver lo que te llega. No cuenta pluses ni vacaciones pagadas.</p>`}
+ <h2 style="margin-top:22px">Este móvil</h2><div class="seg"><button data-a="ro" data-v="" aria-pressed="${!S.ro}">Añade turnos</button><button data-a="ro" data-v="1" aria-pressed="${S.ro}">Solo consulta</button></div>
+ <p class="mute small">Es un prototipo: aún no sincroniza y los datos se quedan en este dispositivo.</p><button class="big alt" data-a="wipe">Borrar todo y empezar de cero</button></div>`;if(!dlg.open)dlg.showModal()}
+dlg.addEventListener('input',e=>{if(e.target.id!=='rate')return;const t=e.target.value.trim().replace(',','.'),n=Number(t),ok=t!==''&&n>0&&n<1000,ym=today().slice(0,7);
+  if(ok)bag('rate')[ym]=n;else if(t==='')bag('rate')[ym]=0;$('#ratemsg').textContent=ok?'Guardado: '+eur(n)+' por hora desde este mes.':t===''?'Sin precio no hay estimación.':'Escribe solo el número, por ejemplo 8,50.';save()});
+dlg.addEventListener('close',()=>{if(view==='tabs')render(true)});
+function commit(){if(ed.type==='work'){const bad=m=>(drawEdit(m),false);if(ed.shifts.some(s=>!s[0]||!s[1]||s[0]===s[1]))return bad('Revisa las horas: falta alguna o la entrada y la salida son iguales.');
+  ed.shifts.sort((a,b)=>min(a[0])-min(b[0]));if(ed.shifts.some((s,i)=>i&&span(ed.shifts[i-1])[1]>min(s[0])))return bad('Los tramos se pisan.')}
+  ed.undo=undoable();putDay(ed.d,{type:ed.type,shifts:ed.type==='work'?ed.shifts:[]});return true}
+const act={
+ paysheet(b){tab='nomina';ref=b.dataset.v===today().slice(0,7)?today():b.dataset.v+'-01';render()},payedit:b=>openPay(null,b.dataset.v),
+ paysave(){const c={},bad=m=>{const e=$('#perr');e.textContent=m;e.hidden=false};for(const[k,l]of FIELDS){const t=$('#p_'+k).value.trim().replace(',','.'),n=Number(t||0);if(!(n>=0&&n<100000))return bad('Revisa «'+l+'»: escribe solo el número.');c[k]=t&&nf(pf.c[k])===$('#p_'+k).value.trim()?pf.c[k]:n}
+  if(!c.base)return bad('Falta el salario base.');if(c.ded>=100)return bad('Los descuentos no pueden llegar al 100 %.');for(const k of['s1','s2','e']){c[k]=$('#p_'+k).value;if(!c[k])return bad('Falta una hora de la nocturnidad.')}
+  const u=undoable(),{sl,ym}=pf;bag('pay')[ym]=c;if(sl){bag('slips')[ym]={net:sl.net,gross:sl.gross,h:sl.h,days:sl.days};}
+  save();dlg.close();tab='nomina';ref=sl?today():ym===today().slice(0,7)?today():ym+'-01';view='tabs';render();toast(sl?'Nómina guardada':'Datos guardados',u);if(queue.length)nextSlip()},
+ pick(){if(dlg.open)dlg.close();fileIn.click()},plus:openPlus,demo,cancel(){queue=[];if(pending){S=JSON.parse(before);pending=null}view='tabs';render()},
+ byhand(){show(`<div class="stack"><div class="top"><h1>¿Cómo te llamas?</h1>${ib('x','close','Cerrar')}</div><input type="text" id="nm" maxlength="60" aria-label="Tu nombre" autocomplete="given-name"><p class="mute small" id="nmmsg">Si luego añades un PDF, eliges tu nombre de la lista y conservas lo que hayas puesto.</p><button class="big" data-a="named">Empezar</button></div>`);$('#nm').focus()},
+ named(){const n=$('#nm').value.trim();if(!n)return void($('#nmmsg').textContent='Escribe tu nombre para seguir.');S.me=S.hand=n.toUpperCase();save();tab='semana';ref=today();render();openEdit(today())},
+ who(){if(dlg.open)dlg.close();if(pending)S=JSON.parse(before);view='who';q='';render()},
+ iam(b){const p=b.dataset.p;if(pending&&S.hand&&S.me===S.hand&&p!==S.hand){for(const k of['edits','pick','real','rate','pay','slips','close'])if(S[k][S.hand]){S[k][p]={...S[k][p],...S[k][S.hand]};delete S[k][S.hand]}S.hand=null}S.me=p;if(pending){view='review'}else{save();view='tabs';toast('Ahora ves los turnos de '+nice(S.me))}render()},
+ keep(b){keep[b.dataset.d]=!!b.dataset.v;render(true)},
+ accept(){for(const[m,w]of Object.entries(pending)){const a=S.weeks[m]||(S.weeks[m]=[]),old=isOld(m,w);
+   if(!old)for(const d of w.days){const c=w.people[S.me]?.[d];if(!c)continue;if(clashes(d,c)&&keep[d]!==false)bag('pick')[d]=get(d).at;else if(c.type!=='empty'&&!(lastPdf(d)&&same(lastPdf(d),c)))delete bag('pick')[d]}
+   if(a.some(x=>x.issued===w.issued&&JSON.stringify(x.people)===JSON.stringify(w.people)))continue;
+   const i=old?a.findIndex(x=>x.issued>w.issued):a.length;a.splice(i,0,{...w,at:old?a[i].at-1:Date.now()})}
+  /* versiones anteriores que venían en la misma tanda: solo historial */
+  for(const[m,w]of olds){const a=S.weeks[m];if(a.some(x=>x.issued===w.issued&&JSON.stringify(x.people)===JSON.stringify(w.people)))continue;let i=a.findIndex(x=>x.issued>w.issued);if(i<0)i=a.length-1;a.splice(i,0,{...w,at:a[i].at-1})}olds=[];
+  const ks=Object.keys(pending).sort();ref=ks.includes(monday(today()))?today():ks.at(-1);save();pending=null;view='tabs';tab=ks.includes(monday(today()))?'hoy':'semana';render();toast('Turnos guardados');nextSlip()},
+ tab(b){if(tab===b.dataset.t)ref=today();tab=b.dataset.t;render()},now(){ref=today();render()},
+ prev:()=>move(-1),next:()=>move(1),edit:b=>openEdit(b.dataset.d),day:b=>openDay(b.dataset.d),
+ asplan(b){const d=b.dataset.d,u=undoable();bag('real')[d]=Math.round(hours(get(d))*60);save();render(true);toast('Horas apuntadas',u)},
+ step(b){const d=b.dataset.d;bag('real')[d]=Math.max(0,Math.min(1440,Math.round(worked(d)*60)+ +b.dataset.v));save();openDay(d);dlg.querySelector(`[data-v="${b.dataset.v}"]`).focus()},
+ unreal(b){delete bag('real')[b.dataset.d];save();openDay(b.dataset.d)},
+ usever(b){bag('pick')[b.dataset.d]=+b.dataset.v;save();openDay(b.dataset.d)},
+ delver(b){const d=b.dataset.d,u=undoable(),e=bag('edits');e[d]=e[d].filter(x=>x.at!==+b.dataset.v);if(!e[d].length)delete e[d];if(picked(d)===+b.dataset.v)delete bag('pick')[d];save();dlg.close();render(true);toast('Quitado del historial',u)},
+ fill(b){ed.shifts=JSON.parse(b.dataset.v);drawEdit()},settings:openSettings,close:()=>dlg.close(),
+ type(b){ed.type=b.dataset.t;drawEdit()},more(){ed.shifts.push(['20:00','23:00']);drawEdit()},del(b){ed.shifts.splice(+b.dataset.i,1);drawEdit()},
+ saveday(){if(!commit())return;dlg.close();render(true);toast('Día guardado',ed.undo)},
+ savenext(){if(!commit())return;const n=add(ed.d,1);ref=n;render(true);openEdit(n)},
+ ro(b){S.ro=!!b.dataset.v;save();dlg.close();render()},
+ wipe(b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toca otra vez para borrarlo';return}S=blank();save();dlg.close();tab='hoy';view='tabs';render()}
+};
+function move(n){if(tab==='mes'||tab==='nomina'){const d=D(ref.slice(0,8)+'01');d.setMonth(d.getMonth()+n);ref=iso(d)}else ref=add(ref,7*n);render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b);else if(e.target===dlg)dlg.close()});
+main.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#pl').innerHTML=plist()}});
+setInterval(()=>{if(view==='tabs'&&tab==='hoy'&&!dlg.open)render(true)},60000);
+render();
+}
+</script></body></html>

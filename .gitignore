@@ -1,0 +1,54 @@
+# ---- Claves y configuración privada ----
+google-services.json
+GoogleService-Info.plist
+.firebaserc
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+secrets.properties
+local.properties
+
+# ---- Datos personales: horarios, nóminas y copias de la app ----
+*.pdf
+leido.txt
+turnos.json
+*.csv
+*.xls
+*.xlsx
+
+# ---- APK: llevan dentro la configuración de Firebase ----
+*.apk
+*.aab
+*.apks
+output-metadata.json
+
+# ---- Registros y capturas de pruebas ----
+*.log
+capturas/
+shots/
+
+# ---- Compilación y herramientas ----
+build/
+.gradle/
+.kotlin/
+.firebase/
+.cxx/
+captures/
+node_modules/
+__pycache__/
+.idea/
+.vscode/
+.claude/
+*.iml
+*.hprof
+Thumbs.db
+desktop.ini
+.DS_Store

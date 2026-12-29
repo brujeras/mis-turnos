@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Un espacio = los turnos que un móvil comparte. Solo escribe quien lo creó y solo leen los móviles emparejados.
+    match /spaces/{space} {
+      function uid() { return request.auth.uid; }
+      function path() { return /databases/$(database)/documents/spaces/$(space); }
+      function owner() { return get(path()).data.owner == uid(); }
+      function member() { return exists(/databases/$(database)/documents/spaces/$(space)/members/$(uid())); }
+      // [blocked]: móviles quitados. Va en el propio documento para cortar también al que tenga la app abierta.
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['owner', 'data', 'at', 'blocked']) && d.owner == uid() && d.data is string && d.data.size() < 600000 && d.at == request.time
+          && d.get('blocked', []) is list && d.get('blocked', []).size() < 100;
+      }
+      allow create: if request.auth != null && valid();
+      allow get: if request.auth != null && (resource.data.owner == uid()
+        || (!(uid() in resource.data.get('blocked', [])) && member()));
+      allow update: if request.auth != null && resource.data.owner == uid() && valid();
+      allow delete: if request.auth != null && resource.data.owner == uid();
+
+      // Códigos de emparejar: caducan en una hora y nadie puede leerlos.
+      match /invites/{code} {
+        allow create: if request.auth != null && owner() && code.size() >= 20
+          && request.resource.data.keys().hasOnly(['expires'])
+          && request.resource.data.expires > request.time
+          && request.resource.data.expires <= request.time + duration.value(65, 'm');
+        allow delete: if request.auth != null && owner();
+      }
+      match /members/{id} {
+        allow create: if request.auth != null && id == uid()
+          && request.resource.data.keys().hasOnly(['name', 'code', 'at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && get(/databases/$(database)/documents/spaces/$(space)/invites/$(request.resource.data.code)).data.expires > request.time;
+        allow read, delete: if request.auth != null && (id == uid() || owner());
+      }
+    }
+  }
+}
